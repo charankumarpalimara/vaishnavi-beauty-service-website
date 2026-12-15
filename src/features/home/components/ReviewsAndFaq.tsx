@@ -12,7 +12,7 @@ export const ReviewsSection: React.FC = () => {
           <span className="text-xs font-medium uppercase tracking-wider text-amber-800 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
             Customer Feedback
           </span>
-          <h2 className="mt-3 text-2xl sm:text-3xl font-normal text-stone-900 font-serif">
+          <h2 className="mt-3 text-2xl sm:text-3xl font-normal font-serif bg-gradient-to-r from-[#4a1232] via-[#581c3c] to-[#8a2d5c] bg-clip-text text-transparent">
             Loved by Brides & Families Across Hyderabad
           </h2>
           <p className="mt-2 text-sm text-stone-600 font-normal">
@@ -76,7 +76,7 @@ export const FaqSection: React.FC = () => {
           <span className="text-xs font-medium uppercase tracking-wider text-[#581c3c] bg-rose-100/60 px-3 py-1 rounded-full border border-rose-200/50">
             Got Questions?
           </span>
-          <h2 className="mt-3 text-2xl sm:text-3xl font-normal text-stone-900 font-serif">
+          <h2 className="mt-3 text-2xl sm:text-3xl font-normal font-serif bg-gradient-to-r from-[#4a1232] via-[#581c3c] to-[#8a2d5c] bg-clip-text text-transparent">
             Frequently Asked Questions
           </h2>
           <p className="mt-2 text-sm text-stone-600 font-normal">

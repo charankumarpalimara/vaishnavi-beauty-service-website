@@ -131,7 +131,7 @@ export default function CustomerCategoriesPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-[#581c3c]" />
-                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-normal font-serif text-stone-900">
+                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-normal font-serif bg-gradient-to-r from-[#4a1232] via-[#581c3c] to-[#8a2d5c] bg-clip-text text-transparent">
                     Service Categories
                   </h1>
                 </div>

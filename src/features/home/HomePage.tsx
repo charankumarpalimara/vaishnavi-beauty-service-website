@@ -4,23 +4,20 @@ import React, { useState, useMemo, useEffect } from "react";
 import {
   Phone,
   MessageCircle,
-  Search,
   Sparkles,
 } from "lucide-react";
 import { Header } from "@/layouts/Header";
-import { Hero } from "@/features/home";
-import { ServiceCard } from "@/features/catalog";
-import { ServiceDetailsModal } from "@/features/catalog";
+import { Hero, DynamicSections, WhyChooseUs, GallerySection, ReviewsSection, FaqSection, homeApiService, DEFAULT_HERO_BANNERS, DynamicSection } from "@/features/home";
+import { CategoryStrip, ServicesSection, ServiceDetailsModal } from "@/features/catalog";
 import { CartDrawer } from "@/features/cart";
 import { BookingModal } from "@/features/booking";
-import { WhyChooseUs } from "@/features/home";
-import { GallerySection } from "@/features/home";
 import { Toast } from "@/shared/components/Toast";
-import { ReviewsSection, FaqSection } from "@/features/home";
+import { ScrollReveal } from "@/shared/components/ScrollReveal";
+import { ScrollToTopButton } from "@/shared/components/ScrollToTopButton";
 import { Footer } from "@/layouts/Footer";
 import { MobileStickyBar } from "@/layouts/MobileStickyBar";
 import { SERVICES, CATEGORIES, BUSINESS_INFO } from "@/features/catalog/data/servicesData";
-import { ServiceItem, CartItem, ServiceCategory } from "@/shared/types";
+import { ServiceItem, CartItem, ServiceCategory, HeroBanner } from "@/shared/types";
 
 export default function Home() {
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -32,31 +29,62 @@ export default function Home() {
   const [toastMessage, setToastMessage] = useState("");
   const [isToastVisible, setIsToastVisible] = useState(false);
 
-  // Dynamic services & categories synchronized with Admin catalog
+  // Dynamic banners, categories, services & sections from /api/home/website
+  const [allBanners, setAllBanners] = useState<HeroBanner[]>(DEFAULT_HERO_BANNERS);
   const [allServices, setAllServices] = useState<ServiceItem[]>(SERVICES);
   const [allCategories, setAllCategories] = useState<ServiceCategory[]>(CATEGORIES);
+  const [allSections, setAllSections] = useState<DynamicSection[]>([]);
 
   useEffect(() => {
-    try {
-      const storedServices = localStorage.getItem("vaishnavi_admin_services");
-      if (storedServices) {
-        setAllServices(JSON.parse(storedServices));
-      }
-      const storedCategories = localStorage.getItem("vaishnavi_admin_categories");
-      if (storedCategories) {
-        const parsed: ServiceCategory[] = JSON.parse(storedCategories);
-        setAllCategories([
-          {
-            id: "all",
-            name: "All Services",
-            description: "Explore all beauty, bridal, and salon services.",
-          },
-          ...parsed,
-        ]);
-      }
-    } catch {
-      // ignore storage errors
-    }
+    let active = true;
+    homeApiService
+      .getWebsiteHome({
+        sectionServicesPage: 1,
+        sectionServicesLimit: 10,
+      })
+      .then((data) => {
+        if (!active || !data) return;
+
+        if (Array.isArray(data.banners) && data.banners.length > 0) {
+          const activeBanners = data.banners
+            .filter((b) => b.isActive !== false && Boolean(b.imageUrl))
+            .sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99));
+          if (activeBanners.length > 0) {
+            setAllBanners(activeBanners);
+          }
+        }
+
+        if (Array.isArray(data.categories) && data.categories.length > 0) {
+          const normalizedCategories: ServiceCategory[] = data.categories.map((cat) => ({
+            ...cat,
+            image: cat.image || cat.imageUrl,
+          }));
+          setAllCategories([
+            {
+              id: "all",
+              name: "All Services",
+              image: CATEGORIES[0]?.image,
+              description: "Browse all salon, bridal and grooming services",
+            },
+            ...normalizedCategories.filter((c) => c.id !== "all"),
+          ]);
+        }
+
+        if (Array.isArray(data.services) && data.services.length > 0) {
+          setAllServices(data.services);
+        }
+
+        if (Array.isArray(data.sections)) {
+          setAllSections(data.sections);
+        }
+      })
+      .catch(() => {
+        // Fallback to initial static catalog/banners if API is unreachable
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Sync category from URL parameter if present
@@ -125,7 +153,7 @@ export default function Home() {
 
   // Filtered services
   const filteredServices = useMemo(() => {
-    return SERVICES.filter((service) => {
+    return allServices.filter((service) => {
       const matchesCategory =
         selectedCategory === "all" || service.categoryId === selectedCategory;
       const matchesSearch =
@@ -138,7 +166,7 @@ export default function Home() {
         );
       return matchesCategory && matchesSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [allServices, selectedCategory, searchQuery]);
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-stone-900 selection:bg-rose-200 selection:text-[#581c3c]">
@@ -153,6 +181,7 @@ export default function Home() {
       <main className="flex-1 pb-20 lg:pb-0">
         {/* 2. Hero Section */}
         <Hero
+          banners={allBanners}
           onSelectCategory={(id) => {
             setSelectedCategory(id);
             const el = document.getElementById("services-section");
@@ -170,125 +199,119 @@ export default function Home() {
           }}
         />
 
+        {/* 2.5. Highlighted Service Categories */}
+        <ScrollReveal>
+          <CategoryStrip
+            categories={allCategories}
+            selectedCategory={selectedCategory}
+            onSelectCategory={(id) => {
+              setSelectedCategory(id);
+              const el = document.getElementById("services-section");
+              if (el) el.scrollIntoView({ behavior: "smooth" });
+            }}
+          />
+        </ScrollReveal>
+
+        {/* 2.8. Dynamic Admin Sections */}
+        <DynamicSections
+          sections={allSections}
+          allServices={allServices}
+          onBookService={handleBookDirect}
+          onViewDetails={setActiveModalService}
+        />
+
         {/* 3. Main Services Catalog */}
-        <section id="services-section" className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#581c3c]" />
-                <h2 className="text-2xl sm:text-3xl font-normal font-serif text-stone-900">
-                  {selectedCategory === "all"
-                    ? "Available Beauty & Bridal Services"
-                    : allCategories.find((c) => c.id === selectedCategory)?.name || "Services"}
-                </h2>
-              </div>
-              <p className="text-xs sm:text-sm text-stone-500 mt-1 font-normal">
-                Showing {filteredServices.length} verified doorstep beauty services
-                {searchQuery ? ` matching "${searchQuery}"` : " in Bahadurpally & nearby"}
-              </p>
-            </div>
-
-            {/* Quick Category filter buttons */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-              {allCategories.slice(0, 6).map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  className={`text-xs px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer shrink-0 ${
-                    selectedCategory === cat.id
-                      ? "bg-[#581c3c] text-white"
-                      : "bg-stone-100 hover:bg-stone-200 text-stone-700 font-normal"
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Services Grid */}
-          {filteredServices.length === 0 ? (
-            <div className="p-12 text-center bg-white rounded-2xl border border-stone-200">
-              <Search className="w-10 h-10 text-stone-300 mx-auto mb-3" />
-              <h3 className="text-base font-medium text-stone-800">
-                No matching services found
-              </h3>
-              <p className="text-xs text-stone-500 mt-1 font-normal">
-                Try searching for &quot;saree&quot;, &quot;facial&quot;, &quot;makeup&quot;, or clear your filter.
-              </p>
-              <button
-                onClick={() => {
-                  setSearchQuery("");
-                  setSelectedCategory("all");
-                }}
-                className="mt-4 px-4 py-2 bg-[#581c3c] text-white text-xs font-medium rounded-xl cursor-pointer"
-              >
-                View All Services
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-              {filteredServices.map((service) => (
-                <ServiceCard
-                  key={service.id}
-                  service={service}
-                  onBook={handleBookDirect}
-                  onViewDetails={setActiveModalService}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        {/* <ScrollReveal>
+          <ServicesSection
+            categories={allCategories}
+            services={filteredServices}
+            selectedCategory={selectedCategory}
+            searchQuery={searchQuery}
+            onSelectCategory={setSelectedCategory}
+            onResetFilters={() => {
+              setSearchQuery("");
+              setSelectedCategory("all");
+            }}
+            onBookService={handleBookDirect}
+            onViewDetails={setActiveModalService}
+          />
+        </ScrollReveal> */}
 
         {/* 4. Consultation & Custom Bridal Booking Banner */}
-        <section className="py-12 bg-gradient-to-r from-[#581c3c] to-[#3a0d25] text-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="max-w-3xl space-y-4 text-center md:text-left">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-medium border border-amber-400/30">
-                <Sparkles className="w-3.5 h-3.5" /> Direct Artist Booking
-              </span>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-normal font-serif leading-tight">
-                Plan Your Bridal & Event Beauty with Anusha
-              </h2>
-              <p className="text-xs sm:text-sm text-rose-100 leading-relaxed font-normal">
-                Have a wedding, sangeet, or family event coming up? We take advance slot reservations for brides, bridesmaids, and group saree draping across Hyderabad.
-              </p>
+        <ScrollReveal>
+          <section className="relative overflow-hidden py-14 sm:py-16 bg-gradient-to-br from-[#4a1232] via-[#581c3c] to-[#2b091d] text-white">
+            {/* Ambient Gradient Glow Orbs */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -left-20 w-80 h-80 rounded-full bg-rose-500/25 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 w-96 h-96 rounded-full bg-amber-400/15 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 left-1/3 w-72 h-72 rounded-full bg-fuchsia-500/20 blur-3xl"
+            />
 
-              <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
-                <a
-                  href={`https://wa.me/${BUSINESS_INFO.whatsappNumber}?text=${encodeURIComponent(
-                    "Hello Anusha, I would like to check availability for an upcoming event."
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-5 py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs sm:text-sm rounded-xl shadow-xs flex items-center gap-2 transition-all"
-                >
-                  <MessageCircle className="w-4 h-4" /> WhatsApp Anusha
-                </a>
+            <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="max-w-3xl space-y-4 text-center md:text-left">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-amber-300 text-xs font-medium border border-amber-300/30">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" /> Direct Artist Booking
+                </span>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-medium font-serif leading-tight bg-gradient-to-r from-white via-rose-100 to-amber-200 bg-clip-text text-transparent">
+                  Plan Your Bridal &amp; Event Beauty with Anusha
+                </h2>
+                <p className="text-xs sm:text-sm text-rose-100/90 leading-relaxed font-normal">
+                  Have a wedding, sangeet, or family event coming up? We take advance slot reservations for brides, bridesmaids, and group saree draping across Hyderabad.
+                </p>
 
-                <a
-                  href={`tel:${BUSINESS_INFO.phone1.replace(/\s+/g, "")}`}
-                  className="px-5 py-3 bg-white hover:bg-stone-100 text-stone-900 font-medium text-xs sm:text-sm rounded-xl shadow-xs flex items-center gap-2 transition-all"
-                >
-                  <Phone className="w-4 h-4 text-[#581c3c]" /> Call {BUSINESS_INFO.phone1}
-                </a>
+                <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
+                  <a
+                    href={`tel:${BUSINESS_INFO.phone1.replace(/\s+/g, "")}`}
+                    className="px-5 py-2.5 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-[#3b0d26] font-semibold text-xs sm:text-sm rounded-lg shadow-md shadow-black/20 flex items-center gap-2 transition-all"
+                  >
+                    <Phone className="w-4 h-4" aria-hidden="true" /> Call {BUSINESS_INFO.phone1}
+                  </a>
+
+                  <a
+                    href={`https://wa.me/${BUSINESS_INFO.whatsappNumber}?text=${encodeURIComponent(
+                      "Hello Anusha, I would like to check availability for an upcoming event."
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-5 py-2.5 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/25 text-white font-medium text-xs sm:text-sm rounded-lg flex items-center gap-2 transition-all"
+                  >
+                    <MessageCircle className="w-4 h-4 text-emerald-300" aria-hidden="true" /> WhatsApp Anusha
+                  </a>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </ScrollReveal>
 
         {/* 5. Bridal & Styling Portfolio Gallery */}
-        <GallerySection />
+        <ScrollReveal>
+          <GallerySection />
+        </ScrollReveal>
 
         {/* 6. Why Choose Us (Urban Company standard) */}
-        <WhyChooseUs />
+        <ScrollReveal>
+          <WhyChooseUs />
+        </ScrollReveal>
 
         {/* 7. Customer Reviews */}
-        <ReviewsSection />
+        <ScrollReveal>
+          <ReviewsSection />
+        </ScrollReveal>
 
         {/* 8. FAQs */}
-        <FaqSection />
+        <ScrollReveal>
+          <FaqSection />
+        </ScrollReveal>
       </main>
+
+      <ScrollToTopButton />
 
       {/* 9. Footer */}
       <Footer
@@ -343,11 +366,11 @@ export default function Home() {
           cart.length > 0
             ? cart
             : [
-                {
-                  service: SERVICES[0],
-                  quantity: 1,
-                },
-              ]
+              {
+                service: SERVICES[0],
+                quantity: 1,
+              },
+            ]
         }
       />
 

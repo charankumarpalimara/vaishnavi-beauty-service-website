@@ -21,6 +21,7 @@ export interface ServiceCategory {
   name: string;
   iconName?: string;
   image?: string;
+  imageUrl?: string;
   badge?: string;
   description: string;
   isActive?: boolean;

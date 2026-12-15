@@ -126,9 +126,9 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
         <button
           type="button"
           onClick={() => onBook(service)}
-          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#581c3c] hover:bg-[#481430] text-white text-xs font-medium shadow-xs transition-all cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#581c3c] hover:bg-[#481430] active:scale-[0.98] text-white text-xs font-medium tracking-wide shadow-sm shadow-[#581c3c]/15 transition-all cursor-pointer shrink-0"
         >
-          <CalendarCheck className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+          <CalendarCheck className="w-3.5 h-3.5 text-rose-200" aria-hidden="true" />
           <span>Book</span>
         </button>
       </div>
